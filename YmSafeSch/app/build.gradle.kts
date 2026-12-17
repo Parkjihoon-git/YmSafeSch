@@ -15,8 +15,21 @@ android {
         setProperty("archivesBaseName", "YmSafeSch")
         versionName = "1.0"
     }
+    // 고정 서명 키: GitHub에서 다시 빌드해도 서명이 같아서 지우지 않고 업데이트할 수 있음
+    signingConfigs {
+        create("fixed") {
+            storeFile = file("ymsafesch.keystore")
+            storePassword = "android"
+            keyAlias = "ymsafesch"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
-        release { isMinifyEnabled = false }
+        debug { signingConfig = signingConfigs.getByName("fixed") }
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("fixed")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(repo: HolidayRepo) {
+    var tab by remember { mutableIntStateOf(0) }               // 0 달력, 1 내보내기, 2 설정
     var month by remember { mutableStateOf(YearMonth.now()) }
     var version by remember { mutableIntStateOf(0) }          // 데이터 변경 시 화면 갱신
     var selected by remember { mutableStateOf<LocalDate?>(null) }
@@ -57,69 +58,109 @@ fun App(repo: HolidayRepo) {
     val ovs = remember(version) { repo.overrides() }
     val nowHoliday = remember(version, satOff, now) { repo.isHoliday(now) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        // 현재 상태
-        Card(colors = CardDefaults.cardColors(containerColor = if (nowHoliday) Color(0xFFFFEBEE) else Color(0xFFE8F5E9))) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("지금 " + now.format(DateTimeFormatter.ofPattern("M월 d일 HH:mm")), fontSize = 14.sp)
-                Text(if (nowHoliday) "휴일" else "근무일", fontSize = 28.sp, fontWeight = FontWeight.Bold,
+    Scaffold(
+        topBar = {
+            // 한 줄 상태 표시
+            Row(
+                Modifier.fillMaxWidth().background(if (nowHoliday) Color(0xFFFFEBEE) else Color(0xFFE8F5E9))
+                    .statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("YmSafeSch", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+                Text(now.format(DateTimeFormatter.ofPattern("M/d HH:mm")) + "  ", fontSize = 13.sp, color = Color.Gray)
+                Text(if (nowHoliday) "휴일" else "근무일", fontWeight = FontWeight.Bold,
                     color = if (nowHoliday) RED else GREEN)
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("토요일도 휴일로", Modifier.weight(1f))
-            Switch(satOff, { satOff = it; repo.saturdayOff = it; version++ })
-        }
-
-        // 월 이동
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton({ month = month.minusMonths(1) }) { Text("◀", fontSize = 18.sp) }
-            Text("${month.year}년 ${month.monthValue}월", Modifier.weight(1f), textAlign = TextAlign.Center,
-                fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            TextButton({ month = month.plusMonths(1) }) { Text("▶", fontSize = 18.sp) }
-        }
-        Row {
-            "일월화수목금토".forEach {
-                Text(it.toString(), Modifier.weight(1f), textAlign = TextAlign.Center,
-                    color = when (it) { '일' -> RED; '토' -> BLUE; else -> Color.Unspecified })
-            }
-        }
-
-        // 달력
-        val lead = month.atDay(1).dayOfWeek.value % 7
-        val cells: List<LocalDate?> = List(lead) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
-        cells.chunked(7).forEach { week ->
-            Row {
-                for (i in 0 until 7) {
-                    val d = week.getOrNull(i)
-                    Box(Modifier.weight(1f).height(64.dp).clickable(enabled = d != null) { selected = d },
-                        contentAlignment = Alignment.TopCenter) {
-                        if (d != null) DayCell(repo, d, repo.overridesOn(d, ovs), satOff)
-                    }
+        },
+        bottomBar = {
+            NavigationBar {
+                listOf("📅" to "달력", "💾" to "내보내기", "⚙️" to "설정").forEachIndexed { i, (icon, label) ->
+                    NavigationBarItem(selected = tab == i, onClick = { tab = i },
+                        icon = { Text(icon, fontSize = 20.sp) }, label = { Text(label) })
                 }
             }
-        }
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            when (tab) {
+                0 -> {
+                    // 월 이동
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton({ month = month.minusMonths(1) }) { Text("◀", fontSize = 18.sp) }
+                        Text("${month.year}년 ${month.monthValue}월", Modifier.weight(1f).clickable { month = YearMonth.now() },
+                            textAlign = TextAlign.Center, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        TextButton({ month = month.plusMonths(1) }) { Text("▶", fontSize = 18.sp) }
+                    }
+                    Row {
+                        "일월화수목금토".forEach {
+                            Text(it.toString(), Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 13.sp,
+                                color = when (it) { '일' -> RED; '토' -> BLUE; else -> Color.Gray })
+                        }
+                    }
+                    val lead = month.atDay(1).dayOfWeek.value % 7
+                    val cells: List<LocalDate?> = List(lead) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
+                    cells.chunked(7).forEach { week ->
+                        Row {
+                            for (i in 0 until 7) {
+                                val d = week.getOrNull(i)
+                                Box(Modifier.weight(1f).height(60.dp).clickable(enabled = d != null) { selected = d },
+                                    contentAlignment = Alignment.TopCenter) {
+                                    if (d != null) DayCell(repo, d, repo.overridesOn(d, ovs), satOff)
+                                }
+                            }
+                        }
+                    }
+                    Text("날짜를 누르면 시간대 예외를 추가할 수 있어요   휴=휴일화  근=근무일화",
+                        fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(top = 4.dp))
 
-        Spacer(Modifier.height(12.dp))
-        ExportCard(repo, month.year)
-
-        // 이번 달 예외 목록
-        Spacer(Modifier.height(12.dp))
-        Text("이번 달 예외 설정", fontWeight = FontWeight.Bold)
-        val monthOvs = ovs.filter { YearMonth.from(it.date) == month }
-        if (monthOvs.isEmpty()) Text("없음 — 날짜를 눌러 추가하세요", color = Color.Gray, fontSize = 13.sp)
-        monthOvs.forEach { o ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${o.date.dayOfMonth}일 ${o.start}~${o.endText} ", fontSize = 14.sp)
-                Text(if (o.holiday) "휴일화" else "근무일화", color = if (o.holiday) ORANGE else GREEN, fontSize = 14.sp)
-                Text(" ${o.memo}", Modifier.weight(1f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                TextButton({ repo.delete(o.id); version++ }) { Text("삭제") }
+                    Spacer(Modifier.height(16.dp))
+                    Text("이번 달 예외", fontWeight = FontWeight.Bold)
+                    OverrideList(ovs.filter { YearMonth.from(it.date) == month }, showMonth = false) {
+                        repo.delete(it); version++
+                    }
+                }
+                1 -> ExportCard(repo, month.year)
+                else -> {
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("토요일도 휴일로", fontWeight = FontWeight.Bold)
+                                Text("끄면 토요일은 근무일로 판정합니다", fontSize = 12.sp, color = Color.Gray)
+                            }
+                            Switch(satOff, { satOff = it; repo.saturdayOff = it; version++ })
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text("전체 예외 (${ovs.size}개)", fontWeight = FontWeight.Bold)
+                    OverrideList(ovs, showMonth = true) { repo.delete(it); version++ }
+                    Spacer(Modifier.height(16.dp))
+                    Text("공휴일 데이터: 2026~2049년 (2028년부터 예상치)", fontSize = 12.sp, color = Color.Gray)
+                }
             }
         }
     }
 
     selected?.let { d ->
         DayDialog(repo, d, repo.overridesOn(d, ovs), onChange = { version++ }, onDismiss = { selected = null })
+    }
+}
+
+@Composable
+fun OverrideList(list: List<Override>, showMonth: Boolean, onDelete: (Long) -> Unit) {
+    if (list.isEmpty()) {
+        Text("없음", color = Color.Gray, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+        return
+    }
+    list.forEach { o ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (o.holiday) "휴" else "근", fontSize = 11.sp, color = Color.White,
+                modifier = Modifier.background(if (o.holiday) ORANGE else GREEN, CircleShape).padding(horizontal = 5.dp))
+            Text((if (showMonth) "  ${o.date.year}.${o.date.monthValue}.${o.date.dayOfMonth}" else "  ${o.date.dayOfMonth}일") +
+                "  ${o.start}~${o.endText}", fontSize = 14.sp)
+            Text("  ${o.memo}", Modifier.weight(1f), fontSize = 13.sp, color = Color.Gray,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TextButton({ onDelete(o.id) }) { Text("삭제") }
+        }
     }
 }
 
@@ -148,15 +189,14 @@ fun ExportCard(repo: HolidayRepo, year: Int) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
-            Text("파일로 내보내기", fontWeight = FontWeight.Bold)
+            Text("파일로 내보내기", fontWeight = FontWeight.Bold, fontSize = 18.sp)
             YearStepper("부터", from, minY, maxY) { from = it; if (to < it) to = it }
             YearStepper("까지", to, minY, maxY) { to = it; if (from > it) from = it }
+            Text("형식", fontSize = 13.sp, color = Color.Gray, modifier = Modifier.padding(top = 8.dp))
             Row {
-                FilterChip(fmt == "bin", { fmt = "bin" }, { Text("스케줄 BIN (바이너리)") }); Spacer(Modifier.width(6.dp))
-                FilterChip(fmt == "sch", { fmt = "sch" }, { Text("스케줄 TXT") })
-            }
-            Row {
-                FilterChip(fmt == "txt", { fmt = "txt" }, { Text("표+C 배열") }); Spacer(Modifier.width(6.dp))
+                FilterChip(fmt == "bin", { fmt = "bin" }, { Text("스케줄 BIN") }); Spacer(Modifier.width(6.dp))
+                FilterChip(fmt == "sch", { fmt = "sch" }, { Text("TXT") }); Spacer(Modifier.width(6.dp))
+                FilterChip(fmt == "txt", { fmt = "txt" }, { Text("표") }); Spacer(Modifier.width(6.dp))
                 FilterChip(fmt == "csv", { fmt = "csv" }, { Text("CSV") })
             }
             if (fmt == "sch" || fmt == "bin") Row(verticalAlignment = Alignment.CenterVertically) {
