@@ -130,7 +130,6 @@ fun ExportCard(repo: HolidayRepo, year: Int) {
     var from by remember { mutableIntStateOf(year.coerceIn(minY, maxY)) }
     var to by remember { mutableIntStateOf(year.coerceIn(minY, maxY)) }
     var fmt by remember { mutableStateOf("bin") }        // bin(기본), sch, txt, csv
-    var little by remember { mutableStateOf(true) }
     var sStart by remember { mutableStateOf(repo.schedStart) }
     var sEnd by remember { mutableStateOf(repo.schedEnd) }
     var bytes by remember { mutableStateOf(ByteArray(0)) }
@@ -166,18 +165,14 @@ fun ExportCard(repo: HolidayRepo, year: Int) {
                 Text(" ~ ")
                 OutlinedButton({ pick(sEnd) { sEnd = it; repo.schedEnd = it } }) { Text("$sEnd") }
             }
-            if (fmt == "bin") Row {
-                FilterChip(little, { little = true }, { Text("리틀 엔디언") }); Spacer(Modifier.width(6.dp))
-                FilterChip(!little, { little = false }, { Text("빅 엔디언") })
-            }
             Button({
                 val ovs = repo.overrides()
                 val span = if (from == to) "$from" else "$from-$to"
                 when (fmt) {
                     "sch", "bin" -> {
                         val recs = Exporter.scheduleRecords(repo.names, ovs, from, to, sStart, sEnd)
-                        if (fmt == "sch") { bytes = Exporter.scheduleText(recs, little).toByteArray(); saveTxt.launch("schedule_$span.txt") }
-                        else { bytes = Exporter.scheduleBin(recs, little); saveBin.launch("schedule_$span.bin") }
+                        if (fmt == "sch") { bytes = Exporter.scheduleText(recs, true).toByteArray(); saveTxt.launch("schedule_$span.txt") }
+                        else { bytes = Exporter.scheduleBin(recs, true); saveBin.launch("schedule_$span.bin") }
                     }
                     "csv" -> { bytes = Exporter.csv(repo.names, ovs, from, to).toByteArray(); saveCsv.launch("공휴일_$span.csv") }
                     else -> { bytes = Exporter.txt(repo.names, ovs, from, to).toByteArray(); saveTxt.launch("공휴일_$span.txt") }
