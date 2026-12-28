@@ -34,13 +34,21 @@ class HolidayRepo(ctx: Context) {
         get() = prefs.getBoolean("sat", true)
         set(v) = prefs.edit().putBoolean("sat", v).apply()
 
-    /** 스케줄 파일 0x21 레코드의 시작·종료 시각 */
+    /** 스케줄 파일 0x21 레코드의 시작·종료 시각. 기본값은 스쿨존 시간제 속도제한 기준 07:00~21:00(시속 30km) */
     var schedStart: LocalTime
-        get() = LocalTime.parse(prefs.getString("schedStart", "19:00"))
-        set(v) = prefs.edit().putString("schedStart", v.toString()).apply()
+        get() = LocalTime.parse(prefs.getString("schedStart3", "07:00"))
+        set(v) = prefs.edit().putString("schedStart3", v.toString()).apply()
     var schedEnd: LocalTime
-        get() = LocalTime.parse(prefs.getString("schedEnd", "05:00"))
-        set(v) = prefs.edit().putString("schedEnd", v.toString()).apply()
+        get() = LocalTime.parse(prefs.getString("schedEnd3", "21:00"))
+        set(v) = prefs.edit().putString("schedEnd3", v.toString()).apply()
+
+    /** 스케줄 파일 헤더의 저속·고속 값 (km/h, 0~255) */
+    var speedLow: Int
+        get() = prefs.getInt("speedLow", 30)
+        set(v) = prefs.edit().putInt("speedLow", v.coerceIn(0, 255)).apply()
+    var speedHigh: Int
+        get() = prefs.getInt("speedHigh", 50)
+        set(v) = prefs.edit().putInt("speedHigh", v.coerceIn(0, 255)).apply()
 
     fun holidayName(d: LocalDate): String? = names[d]
 
@@ -79,6 +87,8 @@ class HolidayRepo(ctx: Context) {
         list.filter { it.date == d || (it.date == d.minusDays(1) && it.overnight) }
 
     fun add(o: Override) = save(overrides() + o)
+    /** 하루 단위 지정: 그 날의 기존 예외를 지우고 새로 넣음 */
+    fun setDay(o: Override) = save(overrides().filterNot { it.date == o.date } + o)
     fun delete(id: Long) = save(overrides().filterNot { it.id == id })
 
     /** 해당 시각의 최종 휴일 여부. 시간대가 겹치면 나중에 추가한 예외가 우선 */

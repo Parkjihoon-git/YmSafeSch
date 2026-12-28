@@ -75,7 +75,7 @@ object Exporter {
 
     // ---------- 스케줄 파일 ----------
     // 0x20nn 정보(nn=뒤따르는 바이트 수) / 0x2100 시작·종료 시각 / 0x2200 공통 공휴일
-    // 0x23yy 연도별 공휴일 / 0x2400 예외(연, 월일, 시작, 종료, 1=휴일화 0=근무일화) / 0x2f00 끝
+    // 0x23yy 연도별 공휴일 / 0x24yy,0xmodd,시작,종료 휴일 지정 / 0x25yy,0xmodd,시작,종료 평일 지정 / 0x2f00 끝
     private val COMMON = listOf("0101", "0301", "0501", "0505", "0606", "0717", "0815", "1003", "1009", "1225")
     private fun bcd(s: String) = s.toInt(16)                       // "1215" → 0x1215
     private fun tw(t: LocalTime) = bcd("%02d%02d".format(t.hour, t.minute))
@@ -90,10 +90,12 @@ object Exporter {
                 .map { "%02d%02d".format(it.monthValue, it.dayOfMonth) }.filter { it !in COMMON }.sorted()
             r += intArrayOf(0x2300 or bcd("%02d".format(y % 100))) + md.map(::bcd)
         }
-        ovs.filter { it.date.year in from..to }.sortedWith(compareBy({ it.date }, { it.start })).forEach {
-            r += intArrayOf(0x2400, bcd("%02d".format(it.date.year % 100)),
-                bcd("%02d%02d".format(it.date.monthValue, it.date.dayOfMonth)),
-                tw(it.start), tw(it.end), if (it.holiday) 1 else 0)
+        // 예외: 0x24yy,0xmodd,시작,종료 = 휴일 지정 / 0x25yy,0xmodd,시작,종료 = 평일 지정
+        // 같은 날은 마지막에 지정한 것만. 휴일 지정(0x24)을 먼저, 그다음 평일 지정(0x25), 각각 날짜순
+        val days = ovs.sortedBy { it.id }.associateBy { it.date }.toSortedMap().values.filter { it.date.year in from..to }
+        for (hol in listOf(true, false)) days.filter { it.holiday == hol }.forEach {
+            r += intArrayOf((if (hol) 0x2400 else 0x2500) or bcd("%02d".format(it.date.year % 100)),
+                bcd("%02d%02d".format(it.date.monthValue, it.date.dayOfMonth)), tw(it.start), tw(it.end))
         }
         r += intArrayOf(0x2f00)
         return r
@@ -111,8 +113,8 @@ object Exporter {
         return c
     }
 
-    /** 헤더 16바이트: 0x200e, 0x4516(식별), 파일 크기(리틀 엔디언 4바이트), CRC-8(0x10~파일 끝), 0x00 × 7 */
-    fun scheduleBin(recs: List<IntArray>, littleEndian: Boolean): ByteArray {
+    /** 헤더 16바이트: 0x200e, 0x4516(식별), 파일 크기(리틀 엔디언 4바이트), CRC-8(0x10~파일 끝), 저속, 고속, 0x00 × 5 */
+    fun scheduleBin(recs: List<IntArray>, low: Int, high: Int, littleEndian: Boolean = true): ByteArray {
         val w = recs.flatMap { it.toList() }
         val out = ByteArray(16 + w.size * 2)
         fun put16(o: Int, v: Int) {
@@ -123,13 +125,14 @@ object Exporter {
         for (i in 0 until 4) out[4 + i] = (out.size ushr (8 * i)).toByte()   // 파일 크기: 항상 리틀 엔디언
         w.forEachIndexed { i, v -> put16(16 + i * 2, v) }
         out[8] = crc8(out, 16).toByte()
+        out[9] = (low and 0xff).toByte(); out[10] = (high and 0xff).toByte()
         return out
     }
 
-    fun scheduleText(recs: List<IntArray>, littleEndian: Boolean = true): String = buildString {
-        val bin = scheduleBin(recs, littleEndian)
-        append("0x0000: 0x200e,0x%04x,0x%08x,0x%02x,".format(IDENT, bin.size, bin[8].toInt() and 0xff))
-        append(List(7) { "0x00" }.joinToString(",")).append(",\n")
+    fun scheduleText(recs: List<IntArray>, low: Int, high: Int): String = buildString {
+        val bin = scheduleBin(recs, low, high)
+        append("0x0000: 0x200e,0x%04x,0x%08x,0x%02x,0x%02x,0x%02x,".format(IDENT, bin.size, bin[8].toInt() and 0xff, low and 0xff, high and 0xff))
+        append(List(5) { "0x00" }.joinToString(",")).append(",\n")
         var addr = 16
         recs.forEach { rec ->
             append("0x%04x: ".format(addr)).append(rec.joinToString(",") { "0x%04x".format(it) }).append(",\n")
