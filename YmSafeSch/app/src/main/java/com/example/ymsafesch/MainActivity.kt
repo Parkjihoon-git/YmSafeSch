@@ -61,20 +61,20 @@ fun App(repo: HolidayRepo) {
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = LocalDateTime.now() } }
 
     val ovs = remember(version) { repo.overrides() }
-    val nowHoliday = remember(version, satOff, now) { repo.isHoliday(now) }
+    val nowLow = remember(version, satOff, now) { repo.isLowSpeed(now) }   // 지금 저속(30)인지
 
     Scaffold(
         topBar = {
             // 한 줄 상태 표시
             Row(
-                Modifier.fillMaxWidth().background(if (nowHoliday) Color(0xFFFFEBEE) else Color(0xFFE8F5E9))
+                Modifier.fillMaxWidth().background(if (nowLow) Color(0xFFFFF3E0) else Color(0xFFE3F2FD))
                     .statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("YmSafeSch", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
                 Text(now.format(DateTimeFormatter.ofPattern("M/d HH:mm")) + "  ", fontSize = 13.sp, color = Color.Gray)
-                Text(if (nowHoliday) "휴일" else "근무일", fontWeight = FontWeight.Bold,
-                    color = if (nowHoliday) RED else GREEN)
+                Text("지금 ${if (nowLow) repo.speedLow else repo.speedHigh}km/h", fontWeight = FontWeight.Bold,
+                    color = if (nowLow) Color(0xFFE65100) else Color(0xFF1565C0))
             }
         },
         bottomBar = {
@@ -129,8 +129,8 @@ fun App(repo: HolidayRepo) {
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("토요일도 휴일로", fontWeight = FontWeight.Bold)
-                                Text("끄면 토요일은 근무일로 판정합니다", fontSize = 12.sp, color = Color.Gray)
+                                Text("토요일도 종일 ${repo.speedHigh}km/h로", fontWeight = FontWeight.Bold)
+                                Text("끄면 토요일도 평일처럼 운영합니다", fontSize = 12.sp, color = Color.Gray)
                             }
                             Switch(satOff, { satOff = it; repo.saturdayOff = it; version++ })
                         }

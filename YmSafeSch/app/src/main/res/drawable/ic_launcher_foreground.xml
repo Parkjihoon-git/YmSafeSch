@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 앱 아이콘 앞면: 달력(날짜)이 담긴 파일 = 스케줄 파일 만들기 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M36,30 a2,2 0 0,1 2,-2 h24 l10,10 v40 a2,2 0 0,1 -2,2 h-32 a2,2 0 0,1 -2,-2 z"/>
+    <path android:fillColor="#BBDEFB" android:pathData="M62,28 v8 a2,2 0 0,0 2,2 h8 z"/>
+    <path android:fillColor="#F57C00" android:pathData="M40,43 h28 v7 h-28 z"/>
+    <path android:fillColor="#455A64" android:pathData="M45,40 h2 v5 h-2 z M61,40 h2 v5 h-2 z"/>
+    <path android:fillColor="#CFD8DC" android:pathData="M40,53 h7 v5.5 h-7 z M50.5,53 h7 v5.5 h-7 z M61,53 h7 v5.5 h-7 z M40,60.5 h7 v5.5 h-7 z M61,60.5 h7 v5.5 h-7 z M40,68 h7 v5.5 h-7 z M50.5,68 h7 v5.5 h-7 z M61,68 h7 v5.5 h-7 z"/>
+    <path android:fillColor="#D32F2F" android:pathData="M50.5,60.5 h7 v5.5 h-7 z"/>
+</vector>

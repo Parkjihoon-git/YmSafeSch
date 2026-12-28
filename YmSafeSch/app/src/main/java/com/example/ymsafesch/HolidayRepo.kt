@@ -91,6 +91,21 @@ class HolidayRepo(ctx: Context) {
     fun setDay(o: Override) = save(overrides().filterNot { it.date == o.date } + o)
     fun delete(id: Long) = save(overrides().filterNot { it.id == id })
 
+    /** 그 시각이 저속(30) 운영인지: 그 날 바꾼 내용 → 전날 밤에서 넘어온 저속 시간대 → 평소 운영 순으로 봄 */
+    fun isLowSpeed(t: LocalDateTime = LocalDateTime.now()): Boolean {
+        fun mins(x: LocalTime) = if (x == LocalTime.of(23, 59)) 1440 else x.hour * 60 + x.minute
+        fun inWin(m: Int, s: Int, e: Int) = if (s < e) m in s until e else m >= s || m < e
+        val d = t.toLocalDate(); val m = t.hour * 60 + t.minute
+        val all = overrides()
+        all.filter { it.date == d }.maxByOrNull { it.id }?.let { o ->
+            val s = mins(o.start) % 1440; val e = mins(o.end)
+            if (!o.holiday) return inWin(m, s, e)                       // 저속 시간대로 바꾼 날
+            if ((o.start == LocalTime.MIDNIGHT && o.end == LocalTime.of(23, 59)) || inWin(m, s, e)) return false  // 종일 고속
+        }
+        all.firstOrNull { it.date == d.minusDays(1) && !it.holiday && it.overnight }?.let { if (m < mins(it.end)) return true }
+        return !isBaseHoliday(d) && inWin(m, mins(schedStart) % 1440, mins(schedEnd))
+    }
+
     /** 해당 시각의 최종 휴일 여부. 시간대가 겹치면 나중에 추가한 예외가 우선 */
     fun isHoliday(t: LocalDateTime = LocalDateTime.now()): Boolean {
         val s = t.toLocalTime().toSecondOfDay()
