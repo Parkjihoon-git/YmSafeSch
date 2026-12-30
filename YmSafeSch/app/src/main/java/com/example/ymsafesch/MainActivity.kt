@@ -139,7 +139,7 @@ fun App(repo: HolidayRepo) {
                     Text("전체 예외 (${ovs.size}개)", fontWeight = FontWeight.Bold)
                     OverrideList(ovs, showMonth = true) { repo.delete(it); version++ }
                     Spacer(Modifier.height(16.dp))
-                    Text("공휴일 데이터: 2026~2049년 (2028년부터 예상치)", fontSize = 12.sp, color = Color.Gray)
+                    Text("공휴일 데이터: 2026년부터 (2028년부터 예상치)", fontSize = 12.sp, color = Color.Gray)
                 }
             }
         }
